@@ -12,17 +12,24 @@ import { cn } from '@/lib/utils';
 
 const PREFIX = '【サンプル】';
 
+// The model writes amounts without digit grouping (「20129.8百万円」). Group the integer part of amounts
+// before a money or unit word only, so years (2026年) and codes are left as written.
+const AMOUNT = /(\d{4,})(\.\d+)?(?=\s?(?:百万円|千円|万円|円|千個|千台|万個|個|件|ドル))/g;
+/** Digit grouping for amounts in AI text (and in what is copied from it). */
+export const groupAmounts = (text: string) => text.replace(AMOUNT, (_, int: string, dec = '') => Number(int).toLocaleString('ja-JP') + dec);
+const grouped = groupAmounts;
+
 /** AI text. The sample prefixes it with 【サンプル】 (lib/sample/api.ts); show that mark in gold. */
 export function AiText({ text, className }: { text: string; className?: string }) {
   if (text.startsWith(PREFIX)) {
     return (
       <span className={className}>
         <span className="sample-prefix">{PREFIX}</span>
-        {text.slice(PREFIX.length)}
+        {grouped(text.slice(PREFIX.length))}
       </span>
     );
   }
-  return <span className={className}>{text}</span>;
+  return <span className={className}>{grouped(text)}</span>;
 }
 
 /** A variance in 百万円 colored by whether it is good for operating profit. */
@@ -75,7 +82,7 @@ export function CommentPanel({ comment, kind, code, title, refreshKey }: { comme
           {comment ? (
             <button
               type="button"
-              onClick={async () => setCopied(await copyText(`${comment.headline}\n\n${comment.comment}\n\n${comment.points.map((p) => `- ${p}`).join('\n')}`))}
+              onClick={async () => setCopied(await copyText(groupAmounts(`${comment.headline}\n\n${comment.comment}\n\n${comment.points.map((p) => `- ${p}`).join('\n')}`)))}
               className="inline-flex h-7 items-center gap-1 rounded-sm border px-2 text-xs"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden />
@@ -103,7 +110,9 @@ export function CommentPanel({ comment, kind, code, title, refreshKey }: { comme
               <div className="caps mb-1">根拠</div>
               <ul className="list-disc space-y-0.5 pl-5 text-[13px]">
                 {comment.points.map((p) => (
-                  <li key={p}>{p}</li>
+                  <li key={p}>
+                    <AiText text={p} />
+                  </li>
                 ))}
               </ul>
             </div>
@@ -113,7 +122,9 @@ export function CommentPanel({ comment, kind, code, title, refreshKey }: { comme
               <div className="caps mb-1">部門に確認したいこと</div>
               <ul className="list-disc space-y-0.5 pl-5 text-[13px]">
                 {comment.questions.map((p) => (
-                  <li key={p}>{p}</li>
+                  <li key={p}>
+                    <AiText text={p} />
+                  </li>
                 ))}
               </ul>
             </div>

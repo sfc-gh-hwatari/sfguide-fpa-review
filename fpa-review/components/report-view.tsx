@@ -4,7 +4,7 @@ import { Copy, RefreshCw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
 import { PageHead, Panel } from '@/components/app-shell';
-import { AiText } from '@/components/fin-bits';
+import { AiText, groupAmounts } from '@/components/fin-bits';
 import { useFiscal } from '@/components/fiscal-provider';
 import { EmptyBlock, ErrorBlock, LoadingBlock, SfChip } from '@/components/states';
 import { postJson, useRefresh, useReport } from '@/components/use-fpa';
@@ -19,7 +19,8 @@ const signed = (v: unknown) => (typeof v === 'number' ? (v > 0 ? `+${n1(v)}` : v
 const pctS = (v: unknown) => (typeof v === 'number' ? (v > 0 ? `+${v.toFixed(1)}%` : v < 0 ? `△${Math.abs(v).toFixed(1)}%` : '0.0%') : '—');
 
 function toMarkdown(c: ReportContent, month: string): string {
-  return [`# ${c.title}`, '', `## 概況`, c.overview, '', `## 主な差異`, c.variances, '', `## 着地見込み`, c.landing, '', `## 確認したいこと`, ...c.questions.map((q) => `- ${q}`), '', `（${monthLong(month)}の数字から AI_COMPLETE で作成した下書き。単位は百万円）`].join('\n');
+  const g = groupAmounts;
+  return [`# ${g(c.title)}`, '', `## 概況`, g(c.overview), '', `## 主な差異`, g(c.variances), '', `## 着地見込み`, g(c.landing), '', `## 確認したいこと`, ...c.questions.map((q) => `- ${g(q)}`), '', `（${monthLong(month)}の数字から AI_COMPLETE で作成した下書き。単位は百万円）`].join('\n');
 }
 
 function LinesTable({ title, rows }: { title: string; rows: Obj[] }) {
@@ -130,7 +131,9 @@ export function ReportView() {
                   <h3 className="mb-1 border-l-[3px] border-gold pl-2 text-[14px] font-bold">確認したいこと</h3>
                   <ul className="list-disc space-y-1 pl-5 text-[14px] leading-7">
                     {c.questions.map((q) => (
-                      <li key={q}>{q}</li>
+                      <li key={q}>
+                        <AiText text={q} />
+                      </li>
                     ))}
                   </ul>
                 </section>
