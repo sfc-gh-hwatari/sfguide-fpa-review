@@ -1,0 +1,8 @@
+DEPT_CODE,DEPT_NAME,DEPT_GROUP,SEGMENT_CODE,MANAGER
+D10,営業本部（家庭用品）,営業,HOME,高木 浩二
+D20,営業本部（業務用品）,営業,PRO,佐々木 隆
+D30,海外事業部,営業,INTL,中村 亮
+D40,マーケティング部,本社,CORP,石井 恵
+D50,製造部,製造,CORP,小野 誠
+D60,物流部,本社,CORP,森田 健
+D70,管理部,本社,CORP,村上 直子

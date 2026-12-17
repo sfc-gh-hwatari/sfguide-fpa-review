@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>予実レビュー · 差異の要因と着地見込みの例</title>
+<meta name="description" content="経営企画の月次の予実レビューを 1 つのアプリで回す例です。Snowflake のビューで営業利益の差異を 9 つの要因に分け、ML Functions の FORECAST と部門の見込みで通期の着地を出し、Cortex AI Functions の AI_COMPLETE が経営会議向けのコメントを下書きします。架空のデータでブラウザだけで試せます。">
+<meta property="og:title" content="予実レビュー · 差異の要因と着地見込みの例">
+<meta property="og:description" content="月次の予実を、要因と着地まで一度に。ブラウザだけで試せます。">
+<meta property="og:image" content="https://sfc-gh-hwatari.github.io/sfguide-fpa-review/images/bridge.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f2a44'/%3E%3Cpath d='M12 50h40' stroke='%23b08d3c' stroke-width='2.2' stroke-linecap='round'/%3E%3Crect x='19' y='14' width='13' height='36' rx='1.5' fill='none' stroke='%23b08d3c' stroke-width='2.6'/%3E%3Crect x='28' y='22' width='13' height='28' rx='1.5' fill='%23f6f3ea'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#fbfaf6;--surface:#fff;--ink:#1f2a44;--ink2:#3d4760;--muted:#6a7184;--line:#e3e2dc;--brand:#b08d3c;--brand-ink:#86661f;--navy:#1f2a44;--deep:#141c30;--chip:#f4ecd9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1528;--surface:#131d34;--ink:#e7e9f0;--ink2:#c3c9d8;--muted:#98a1b7;--line:#2a3654;--brand:#d2b065;--brand-ink:#e2c47e;--navy:#8f6f27;--chip:#1f2a44;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"palt"}
+a{color:var(--brand-ink)}a:hover{text-decoration-thickness:2px}
+img{max-width:100%;height:auto;display:block}
+code{font-size:.92em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;color:var(--ink);letter-spacing:-.01em}
+.brand small{font-weight:600;color:var(--muted);font-size:12px}
+nav.links{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+nav.links a{color:var(--ink2);text-decoration:none;font-size:13px;font-weight:650;padding:6px 10px;border-radius:8px}
+nav.links a:hover{background:var(--chip);color:var(--ink)}
+nav.links a.cta{background:var(--navy);color:#fff}
+.eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.16em;color:var(--brand-ink);text-transform:uppercase}
+.hero{padding-top:64px;padding-bottom:28px}
+.hero h1{font-size:clamp(32px,5vw,52px);line-height:1.2;letter-spacing:-.02em;margin:14px 0 18px}
+.hero h1 span{background:linear-gradient(90deg,#9a7428,#b08d3c 45%,#0f766e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:16.5px;color:var(--ink2);max-width:820px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 24px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;font-weight:750;font-size:14.5px;text-decoration:none}
+.btn.primary{background:var(--navy);color:#fff;box-shadow:0 10px 24px -12px rgba(31,42,68,.8)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn small{font-weight:600;color:var(--muted);font-size:12px}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.meta div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:13.5px;color:var(--ink2)}
+.meta b{display:block;font-size:11px;letter-spacing:.12em;color:var(--muted);margin-bottom:2px}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 70px -34px rgba(31,42,68,.5);background:var(--surface)}
+.note{font-size:12.5px;color:var(--muted);margin-top:12px}
+.callout{margin-top:14px;border-left:4px solid #e8a33d;background:color-mix(in srgb,#e8a33d 10%,var(--surface));border-radius:10px;padding:12px 16px;font-size:13.5px;color:var(--ink2)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(24px,3.4vw,34px);line-height:1.35;letter-spacing:-.015em;margin:10px 0 16px}
+.personas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:28px 0}
+.persona{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.persona b{font-size:11px;letter-spacing:.12em;color:var(--brand-ink)}
+.persona p{margin:8px 0 0;font-weight:650}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat{border-radius:18px;padding:22px;background:linear-gradient(140deg,#141c30,#1f2a44 70%,#2c3a5e);color:#e7e9f0;border-top:3px solid #b08d3c}
+.stat .v{font-size:40px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.2}
+.stat .v small{font-size:16px;font-weight:700;color:#d2b065;margin-left:4px}
+.stat p{margin:8px 0 0;font-size:13.5px;color:#d5d9e4}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.role h3{margin:0 0 6px;font-size:16px}.role ul{margin:6px 0 0;padding-left:20px;color:var(--ink2)}
+.defs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
+.defs div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13.5px;color:var(--ink2)}
+.defs b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.stop{display:grid;grid-template-columns:1fr 1.35fr;gap:36px;align-items:center;margin:44px 0}
+.stop:nth-of-type(even) .txt{order:2}
+.stop h3{font-size:21px;margin:0 0 8px;letter-spacing:-.01em}
+.stop p{color:var(--ink2);margin:0 0 12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--brand-ink);border:1px solid var(--line)}
+figure{margin:0}
+figcaption{font-size:12.5px;color:var(--muted);margin-top:10px}
+figcaption b{color:var(--ink2)}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}
+.more .shot{box-shadow:0 18px 40px -28px rgba(31,42,68,.45)}
+table.caps{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.caps th,table.caps td{padding:14px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.caps th{font-size:12px;color:var(--muted);letter-spacing:.06em;background:color-mix(in srgb,var(--chip) 60%,var(--surface))}
+table.caps td:first-child{font-weight:750}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step h3{margin:0 0 8px;font-size:17px}
+pre{background:#141c30;color:#e7e9f0;border-radius:12px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.7}
+.step ol,.step ul{padding-left:20px;margin:8px 0;color:var(--ink2)}
+.prompt{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--ink)}
+.credit{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:22px;font-size:14px;color:var(--ink2)}
+.credit b{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:30px 0 60px;font-size:12.5px;color:var(--muted)}
+.steps>*,.more>*,.stop>*,.roles>*{min-width:0}
+@media (max-width:860px){.meta,.personas,.stats,.steps,.more,.roles,.defs{grid-template-columns:1fr}.stop{grid-template-columns:1fr;gap:16px}.stop:nth-of-type(even) .txt{order:0}nav.links a:not(.cta){display:none}table.caps{display:block;overflow-x:auto}.brand{white-space:nowrap}.brand small{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#1f2a44"/><path d="M12 50h40" stroke="#b08d3c" stroke-width="2.2" stroke-linecap="round"/><rect x="19" y="14" width="13" height="36" rx="1.5" stroke="#b08d3c" stroke-width="2.6"/><rect x="28" y="22" width="13" height="28" rx="1.5" fill="#f6f3ea"/></svg>予実レビュー <small>差異の要因と着地見込みの例</small></a>
+  <nav class="links" aria-label="ページ内リンク">
+    <a href="#walkthrough">ウォークスルー</a><a href="#capabilities">しくみ</a><a href="#start">はじめかた</a>
+    <a href="https://github.com/sfc-gh-hwatari/sfguide-fpa-review">GitHub</a>
+    <a class="cta" href="try/">Try it</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div class="eyebrow">業種共通 · 経営企画・予実管理 · ML Functions / Cortex AI Functions / App Runtime</div>
+  <h1>月次の予実を、<br><span>要因と着地まで一度に。</span></h1>
+  <p class="lede">月次決算が締まった後の予実レビューを、1 つのアプリで回す例です。Snowflake のビューが予算・実績・前年を同じ定義で並べ、営業利益の差異を数量・単価・構成・為替・原価率・費用の 9 つの要因に分けます。ML Functions の FORECAST が残りの月を予測して部門の見込みと合わせて通期の着地を出し、Cortex AI Functions の <code>AI_COMPLETE</code> が経営会議向けのコメントを下書きします。架空の家庭用品メーカー（44 か月の実績、科目 12・部門 7）を使い、ブラウザだけで試せます。</p>
+  <div class="actions">
+    <a class="btn primary" href="try/">ブラウザで試す →</a>
+    <a class="btn ghost" href="https://github.com/sfc-gh-hwatari/sfguide-fpa-review">コード <small>GitHub</small></a>
+  </div>
+  <div class="meta">
+    <div><b>前提条件</b>ブラウザだけ。アカウントもインストールも不要です</div>
+    <div><b>所要時間</b>見て回るだけなら 5〜10 分</div>
+    <div><b>費用</b>サンプル版は無料。データも処理もすべてブラウザ内です</div>
+  </div>
+  <figure class="shot"><img src="images/bridge.jpg" width="1440" height="900" alt="差異ブリッジの画面。4〜11月累計の営業利益を予算 1,970.3 百万円から実績 1,808.5 百万円（△161.8）まで、売上数量 △40.2・構成 △36.8・売上単価 +87.1・為替 +107.9・原価率 △234.9・物流費 △26.6・広告宣伝費 △71.6・人件費 +51.2・その他 +2.1 で積み上げたウォーターフォールと、原価率の内訳（材料費 △203.5）"></figure>
+  <p class="note"><b>合成データ・説明用のロジックです。</b>会社（藍凪生活用品株式会社）・部門・人名・委託先・数字はすべてスクリプトで作った架空のものです。実在の企業・人物とは関係ありません。Snowflake の公式製品ではありません。</p>
+  <div class="callout"><b>AI の出力はサンプルです。</b>Cortex AI Functions（<code>AI_COMPLETE</code>）が書く差異のコメントと月次レポートは、Live 版で一度生成した結果を記録したもので、ブラウザでは生成しません。画面には「【サンプル】」と表示します。ML Functions の予測も Live 版で計算した結果を記録したものです。「実際に LLM が答えている」とは説明しないでください。</div>
+</div>
+
+<section><div class="wrap">
+  <div class="eyebrow">課題</div>
+  <h2>差異の理由を集めて資料にするまでに、締めの後の数日が消える。</h2>
+  <p class="lede">月次決算が締まると、経営企画は Excel で予算と実績を突き合わせ、差異の大きい科目を部門に問い合わせ、理由を集めて経営会議の資料を作ります。差異が数量なのか価格なのか為替なのか時期のずれなのかを分けるのに時間がかかり、通期の着地は部門の感覚の積み上げになりがちです。予算・実績・前年・予測・部門の見込みを Snowflake の同じ場所で扱えば、要因の分解と着地の計算は毎月同じ定義でそろい、人は理由の確認と判断に時間を使えます。</p>
+  <div class="personas">
+    <div class="persona"><b>経営企画（FP&amp;A）</b><p>「どの差異を部門に聞くべきかを、締めた翌朝には決めたい」</p></div>
+    <div class="persona"><b>部門長</b><p>「見込みを出すときに、ML の予測と並べて理由を書きたい」</p></div>
+    <div class="persona"><b>CFO・経営層</b><p>「通期がどれだけ予算に届かないか、何をすれば戻るかを知りたい」</p></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v">△161.8<small>百万円</small></div><p>4〜11月累計の営業利益の予算差（1,970.3 → 1,808.5、△8.2%）。9 つの要因に分け、合計は差異と一致します</p></div>
+    <div class="stat"><div class="v">△234.9<small>百万円</small></div><p>いちばん大きい要因「原価率」（うち材料費 △203.5）。為替 +107.9 と売上単価 +87.1 が一部を打ち消します</p></div>
+    <div class="stat"><div class="v">2,986.4<small>百万円</small></div><p>通期の営業利益の着地（予算 3,293.9 に △307.5）。承認待ちの 2 件を承認すると 3,209.5 まで戻ります</p></div>
+  </div>
+  <p class="note">数値はすべて、このページのサンプルデータから計算したものです（金額は百万円、△ はマイナス）。</p>
+  <div class="defs">
+    <div><b>差異と有利・不利</b>差異 ＝ 実績 − 予算。売上・利益は増えると有利、費用は減ると有利。画面の色は営業利益への影響で決めます</div>
+    <div><b>差異ブリッジ</b>売上の差は数量・構成・単価・為替に、売上原価の差は原価率に、販管費は物流費・広告宣伝費・人件費・その他に分けます。端数は「その他」が受けます</div>
+    <div><b>着地見込み</b>11月までの実績 ＋ 残りの各月（承認済みの部門の見込み、なければ ML の予測）。予測の幅は月ごとの 80% 区間を足した目安です</div>
+  </div>
+  <div class="roles">
+    <div class="role"><h3>経営企画と部門が担う（理由と判断）</h3><ul><li>差異の理由を部門に確かめ、経営会議で何を話すかを決める</li><li>部門長は残りの月の見込みと理由を出す。経営企画は承認するか差し戻す</li><li>AI の下書きを直して、自分の言葉で資料にする</li></ul></div>
+    <div class="role"><h3>Snowflake が担う（計算と下書き）</h3><ul><li>予算・実績・前年を同じ定義で並べ、営業利益の差異を 9 つの要因に分ける（SQL のビュー）</li><li>科目 × 部門の 29 系列を予測し、見込みの提出・承認を記録する（ML Functions の FORECAST、Snowflake Scripting）</li><li>計算済みの数字と部門の理由だけを根拠に、コメントと月次レポートを下書きする（<code>AI_COMPLETE</code>）</li></ul></div>
+  </div>
+</div></section>
+
+<section id="walkthrough"><div class="wrap">
+  <div class="eyebrow">ウォークスルー</div>
+  <h2>締めた翌朝から経営会議まで、5 つの場面</h2>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>サマリ：締めた月の予実を、当月・累計・通期で</h3>
+      <p>経営企画が締めた翌朝に開く画面です。左のレールで決算月を選び、当月・累計・通期着地を切り替えると、売上高・売上総利益・販管費・営業利益の予算差と前年差が、利益に有利か不利かの色で出ます。右には営業利益への影響が大きい科目 × 部門が 5 つ並び、累計では 売上高 × 営業本部（家庭用品）の △141.5 が先頭です。</p>
+      <div class="tags"><span>ビュー V_PL_PERIODS</span><span>有利・不利の符号</span><span>当月／累計／通期着地</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/summary.jpg" loading="lazy" width="1440" height="900" alt="サマリの画面。11月までの累計で売上高 20,129.8（予算比 +1.1）、売上総利益 8,072.8（△117.0）、販管費 6,264.3（+44.8 で不利）、営業利益 1,808.5（△161.8、△8.2%）の 4 つのタイルと、月次の営業利益の棒グラフ、差異の大きい科目×部門の上位 5"></div><figcaption><b>サマリ。</b>サンプル版を開くと最初に出ます（11月・累計）。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>差異ブリッジ：予算から実績まで、要因ごとに積み上げる</h3>
+      <p>営業利益の予算 1,970.3 から実績 1,808.5 までを、9 つの要因で積み上げます。新シリーズの発売が 9月から 11月にずれた分は「売上数量」に、10月の値上げは「売上単価」に、円安は「為替」に出ます。いちばん大きいのは「原価率」の △234.9 で、棒を押すと材料費 △203.5 が中心だと分かります。</p>
+      <div class="tags"><span>SQL のビュー V_BRIDGE</span><span>数量・単価・構成・為替の分解</span><span>ドリルダウン</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/bridge.jpg" loading="lazy" width="1440" height="900" alt="差異ブリッジの画面。予算 1,970.3 から実績 1,808.5 までの 9 要因のウォーターフォールで、原価率 △234.9 の棒を選び、右に材料費 △203.5・労務費 △17.0・製造経費 △14.4 の内訳"></div><figcaption><b>差異ブリッジ。</b>左のレールの「差異ブリッジ」で開き、「原価率」の棒を押します。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>科目の詳細：推移と内訳に、AI のコメントを添えて</h3>
+      <p>科目を選ぶと、月次の予算・実績・前年と、部門別・製品カテゴリ別・委託先別の内訳が出ます。売上高では、新シリーズ（詰め替え容器）が予算 254.8 に対し 41.2（260 千個 → 42 千個）です。右のコメントは、<code>AI_COMPLETE</code> が計算済みの数字と部門の見込みの理由だけを渡されて書いた下書きで、「作り直す」で書き直せます。</p>
+      <div class="tags"><span>AI_COMPLETE（claude-sonnet-4-5）</span><span>構造化出力</span><span>製品・委託先へのドリルダウン</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/account.jpg" loading="lazy" width="1440" height="900" alt="科目の詳細（売上高）の画面。製品カテゴリ別の売上で新シリーズ（詰め替え容器）が予算 254.8・実績 41.2（△213.6、数量 260 → 42 千個）、差異ブリッジでの要因、【サンプル】と付いた AI のコメント「売上高は予算比1.1百万円増（0%）でほぼ予算どおり」"></div><figcaption><b>科目の詳細。</b>「科目の詳細」を開き、上の科目のボタンで「売上高」を選びます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>着地見込み：実績と予測と部門の見込みで、通期を出す</h3>
+      <p>11月までの実績に、残りの 4 か月を足して通期の着地を出します。承認済みの部門の見込みがある月はそれを、ない月は ML Functions の FORECAST の予測を使います。営業利益の着地は 2,986.4（予算 3,293.9 に △307.5）で、予測の幅も出ます。「ML の予測だけ」「提出済みも反映」に切り替えると、見込みの置き方による差が分かります。</p>
+      <div class="tags"><span>ML Functions の FORECAST（29 系列）</span><span>80% の予測区間</span><span>着地の置き方の切り替え</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/forecast.jpg" loading="lazy" width="1440" height="900" alt="着地見込みの画面。通期の営業利益の着地 2,986.4（予測の幅 2,662.2〜3,304.5）、予算との差 △307.5、ML の予測だけの場合との差 +139.9、営業利益の月次の実績と見込みの折れ線と予測の幅、着地を大きく動かしている科目×部門"></div><figcaption><b>着地見込み。</b>左のレールの「着地見込み」で開きます。</figcaption></figure>
+  </div>
+
+  <div class="stop">
+    <div class="txt">
+      <h3>部門の見込み：提出・承認・差し戻しで、着地を更新する</h3>
+      <p>部門長が残りの月の見込みと理由を出し、経営企画が ML の予測との差を見て承認するか差し戻します。6 件のうち 2 件が承認待ちです。営業本部（家庭用品）の売上の見込み S01 を承認すると、通期の営業利益の着地は 2,986.4 から 3,343.6 に上がります。Live 版ではプロシージャが状態と履歴をテーブルに書きます。</p>
+      <div class="tags"><span>Snowflake Scripting（REVIEW_SUBMISSION）</span><span>承認のワークフロー</span><span>履歴</span></div>
+    </div>
+    <figure><div class="shot"><img src="images/submissions.jpg" loading="lazy" width="1440" height="900" alt="部門の見込みの画面。S01（営業本部（家庭用品）・売上高、12〜3月計 6,299.7）を承認した後のボード（下書き 1・提出済み 1・差し戻し 1・承認 3）と、通期営業利益の着地 3,343.6（予算 3,293.9 との差 +49.6）、月別の予算・ML の予測・部門の見込み"></div><figcaption><b>部門の見込み。</b>「部門の見込み」を開き、選ばれている S01 で「承認する」を押します。</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:56px">ほかの画面（全 7 画面）</h3>
+  <div class="more">
+    <figure><div class="shot"><img src="images/matrix.jpg" loading="lazy" width="1440" height="900" alt="科目×部門の画面。12 科目 × 7 部門の営業利益への影響のヒートマップ（売上高 × 営業本部（家庭用品）△141.5、材料費 × 製造部 △127.8、売上高 × 海外事業部 +106.5、広告宣伝費 × マーケティング部 △71.6）と、製造部の表と【サンプル】の部門のコメント"></div><figcaption><b>科目×部門。</b>どの部門のどの科目で差が出たかを色の濃さで。セルを押すと科目の詳細へ、部門名を押すと部門のコメントへ進みます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/report.jpg" loading="lazy" width="1440" height="900" alt="月次レポートの画面。【サンプル】と付いた 2026年11月の月次決算レポートの下書き（概況・主な差異・着地見込み）と、元にした数字の表（当月・累計の予算・実績・差異・前年、差異ブリッジ）"></div><figcaption><b>月次レポート。</b>概況・主な差異・着地見込み・確認したいことの 4 節の下書きと、元にした数字。Markdown でコピーできます。</figcaption></figure>
+    <figure><div class="shot"><img src="images/account-logistics.jpg" loading="lazy" width="1440" height="900" alt="科目の詳細（物流費）の画面。委託先別の内訳で委託先 B（小口配送）+21.2・委託先 A（幹線輸送）+6.3・委託先 C（倉庫作業）△1.0、作り直した【サンプル】の AI のコメント「物流費は予算比26.6百万円の不利差異（2.9%超過）」"></div><figcaption><b>科目の詳細（物流費）。</b>委託先別に分けると、小口配送の増加が差の大半だと分かります。</figcaption></figure>
+    <figure><div class="shot"><img src="images/dept-form.jpg" loading="lazy" width="1440" height="900" alt="部門の見込みの画面を部門長に切り替えた状態。物流部（森田 健）の物流費の見込み S04（差し戻し）の 12〜3月の金額と理由の入力欄、下書き保存と提出のボタン、この見込みの営業利益への影響 △66.7"></div><figcaption><b>見込みの入力（部門長）。</b>右上で「部門長」に切り替えると、差し戻された見込みを直して再提出できます。</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="capabilities"><div class="wrap">
+  <div class="eyebrow">しくみ</div>
+  <h2>Live 版とサンプル版</h2>
+  <p class="lede"><b>Live 版</b>は、Snowflake のテーブル・ビュー・ML Functions・Cortex AI Functions・ストアドプロシージャで計算し、Snowflake App Runtime で動く Next.js アプリが所有者の権限で問い合わせます。ここで公開している<b>サンプル版</b>は、同じ画面を静的ファイルに書き出し、API の応答を Live 版で一度記録した JSON からブラウザの中で返しています。着地の足し算は、Live 版と同じ TypeScript のコードがブラウザで行います。</p>
+  <table class="caps">
+    <thead><tr><th>Snowflake の機能</th><th>Live 版での使い方</th><th>サンプル版での扱い</th></tr></thead>
+    <tbody>
+      <tr><td>テーブル・ビュー（SQL）</td><td><code>FIN</code>（実績・予算・販売明細・為替・人数・委託先別）から、<code>V_PL_PERIODS</code>（予実・前年・有利不利）と <code>V_BRIDGE</code>（差異の 9 要因。合計は差異と一致）を作る</td><td>ビューの結果を記録した JSON（4〜11月 × 当月・累計のすべての組み合わせ）</td></tr>
+      <tr><td><a href="https://docs.snowflake.com/ja/user-guide/ml-functions/forecasting">ML Functions（FORECAST）</a></td><td><code>SNOWFLAKE.ML.FORECAST</code> で科目 × 部門の 29 系列を 44 か月の実績から学習し、12〜3月を 80% の予測区間つきで予測（交差検証の MAPE の平均 2.9%）</td><td>Live 版で計算した予測を記録したもの</td></tr>
+      <tr><td><a href="https://docs.snowflake.com/ja/sql-reference/functions/ai_complete">Cortex AI Functions（AI_COMPLETE）</a></td><td>claude-sonnet-4-5 に計算済みの数字と部門の見込みの理由だけを渡し、構造化出力で科目・部門のコメントと月次レポートを作る。セットアップで作り置き、「作り直す」でその場で生成</td><td>Live 版で一度生成した結果を記録したもの（「【サンプル】」表示）。「作り直す」は Live 版で作り直した結果を返します</td></tr>
+      <tr><td><a href="https://docs.snowflake.com/ja/developer-guide/snowflake-scripting/index">Snowflake Scripting</a></td><td>見込みの保存・提出（<code>SAVE_SUBMISSION</code>）、承認・差し戻し（<code>REVIEW_SUBMISSION</code>）、初期化（<code>RESET_SUBMISSIONS</code>）。入力はバインド変数で受け、履歴をテーブルに残す</td><td>ブラウザのメモリ上の状態を変える。再読み込みで初期状態に戻ります</td></tr>
+      <tr><td><a href="https://zenn.dev/snowflakejp/articles/9e5b8fa393ccd8">Snowflake App Runtime</a></td><td><code>app.yml</code>（Node）で Next.js アプリを配り、所有者の権限（<code>FPA_REVIEW_APP_ROLE</code>）で問い合わせる</td><td>GitHub Pages の静的ファイル。API はブラウザ内で答えます</td></tr>
+    </tbody>
+  </table>
+  <p class="note">デモの基準日は 2026年12月8日（火）（11月の月次決算が締まった直後）、会計年度は 4月〜3月です。サンプル版で承認や見込みの入力をしても、再読み込みすれば初期状態に戻ります。自由に入力する質問欄はありません。</p>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <div class="eyebrow">はじめかた</div>
+  <h2>まずブラウザで、次に手元で</h2>
+  <div class="steps">
+    <div class="step">
+      <h3>1 · アカウント不要</h3>
+      <p><a href="try/">ホストされたサンプル版</a>を開くか、同じものを手元で動かします（Node.js 22）。</p>
+      <pre>git clone https://github.com/sfc-gh-hwatari/sfguide-fpa-review
+cd sfguide-fpa-review/fpa-review
+npm ci &amp;&amp; npm run dev:sample</pre>
+    </div>
+    <div class="step">
+      <h3>2 · Live 版を動かす</h3>
+      <p>Snowflake のアカウントで、<a href="https://github.com/sfc-gh-hwatari/sfguide-fpa-review#live-版">README の Live 版の手順</a>どおりに SQL を流し、アプリを App Runtime にデプロイします。</p>
+      <ul><li><code>sql/00</code>〜<code>06</code> を順に実行（データベース <code>FPA_REVIEW_DB</code>、ロール 2 つ、XSMALL のウェアハウス）</li><li>ACCOUNTADMIN が要るのは AI の権限の付与だけ。claude-sonnet-4-5 はリージョンによって<a href="https://docs.snowflake.com/ja/user-guide/snowflake-cortex/cross-region-inference">クロスリージョン推論</a>が必要</li><li>アプリ・ウェアハウス・AI の処理に課金されます。アプリは撤去するまで課金が続くので、使い終わったら <code>sql/cleanup.sql</code> で撤去</li></ul>
+    </div>
+    <div class="step">
+      <h3>3 · CoCo で自分のデータに合わせる</h3>
+      <div class="prompt">「自社の会計システムの試算表と予算のテーブルを、<code>FIN.ACTUALS</code> と <code>FIN.BUDGET</code> の形（月・科目・部門・セグメント・千円）に合わせるビューを作って」</div>
+      <div class="prompt">「自社の管理会計の科目体系に合わせて <code>FIN.ACCOUNTS</code> を作り直し、差異ブリッジの要因（<code>V_BRIDGE_DETAIL</code>）を自社の費目で分けて」</div>
+      <div class="prompt">「月次レポートの節立てと文体を、自社の経営会議の資料に合わせて <code>GENERATE_COMMENTARY</code> のプロンプトを直して」</div>
+    </div>
+  </div>
+  <div class="credit">
+    <div><b>作成：Hiroki Watari（Snowflake）。</b>予実レビューのデータモデル・差異ブリッジ・着地の計算・画面は、このパックのために作ったものです。架空の会社のデータを生成するスクリプト、Live 版の SQL とアプリ、ブラウザだけで動くサンプル版、この説明ページを含みます（ライセンス：Apache 2.0）。</div>
+  </div>
+  <p style="margin-top:22px"><a href="https://github.com/sfc-gh-hwatari/sfguide-fpa-review#readme">構成・サンプル版のしくみ・開発手順は README へ →</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  作成：Hiroki Watari（Snowflake）· 最終確認：2026年12月 · <a href="https://github.com/sfc-gh-hwatari/sfguide-fpa-review/blob/main/LICENSE">Apache 2.0</a><br>
+  これは説明用の例で、現状のまま提供します。Snowflake の公式製品ではなく、Snowflake サポートの対象外です。データはすべて架空です。実際の会計データで使う前に、差異の定義と計算式を自社の管理会計の決まりと突き合わせ、見られる人の範囲（ロールと行アクセスポリシー）と、AI の下書きを人が確かめてから使う手順を決めてください。
+</div></footer>
+</body>
+</html>

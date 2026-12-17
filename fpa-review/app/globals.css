@@ -1,0 +1,222 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* dark: utilities follow the .dark class set by components/theme-provider.tsx */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * 配色「経営会議の資料」
+ * 白い紙に紺のインクで文字と罫線。選択と強調は落ち着いた金。
+ * 差異は有利＝深い青緑、不利＝朱。ダークは深い紺の地に、紙の色の文字。
+ */
+@layer base {
+  :root {
+    --brand: #b08d3c;
+    --background: #fbfaf6;
+    --foreground: #1f2a44;
+    --card: #ffffff;
+    --card-foreground: #1f2a44;
+    --popover: #ffffff;
+    --popover-foreground: #1f2a44;
+    --primary: #1f2a44;
+    --primary-foreground: #fbfaf6;
+    --secondary: #f1efe7;
+    --secondary-foreground: #1f2a44;
+    --muted: #f3f1ea;
+    --muted-foreground: #5b6478;
+    --accent: #f4ecd9;
+    --accent-foreground: #1f2a44;
+    --destructive: #c2410c;
+    --destructive-foreground: #ffffff;
+    --border: #dcdde3;
+    --input: #c9ccd6;
+    --ring: #b08d3c;
+    --radius: 0.25rem;
+
+    --gold: #b08d3c;
+    --gold-soft: #f4ecd9;
+    --fav: #0f766e;
+    --fav-soft: #dff1ee;
+    --unfav: #d9480f;
+    --unfav-soft: #fbe5da;
+    --rule: #e6e7ec;
+    --rule-strong: #1f2a44;
+    --rail: #f6f4ee;
+
+    --chart-budget: #b7bccb;
+    --chart-actual: #1f2a44;
+    --chart-py: #b08d3c;
+    --chart-grid: #e8e9ee;
+    --chart-axis: #6a7184;
+  }
+
+  .dark {
+    --brand: #d2b065;
+    --background: #0d1528;
+    --foreground: #e7e9f0;
+    --card: #131d34;
+    --card-foreground: #e7e9f0;
+    --popover: #16213b;
+    --popover-foreground: #e7e9f0;
+    --primary: #e7e9f0;
+    --primary-foreground: #0d1528;
+    --secondary: #1b2742;
+    --secondary-foreground: #e7e9f0;
+    --muted: #18233d;
+    --muted-foreground: #a3abbf;
+    --accent: #2a2a27;
+    --accent-foreground: #f2e6c6;
+    --destructive: #ff7a45;
+    --destructive-foreground: #0d1528;
+    --border: #2a3654;
+    --input: #34415f;
+    --ring: #d2b065;
+
+    --gold: #d2b065;
+    --gold-soft: #33301f;
+    --fav: #3cc9b4;
+    --fav-soft: #123632;
+    --unfav: #ff8552;
+    --unfav-soft: #3d2118;
+    --rule: #26324e;
+    --rule-strong: #c9cfde;
+    --rail: #0f1830;
+
+    --chart-budget: #4d5a7a;
+    --chart-actual: #e7e9f0;
+    --chart-py: #d2b065;
+    --chart-grid: #233050;
+    --chart-axis: #98a1b8;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-fav: var(--fav);
+  --color-fav-soft: var(--fav-soft);
+  --color-unfav: var(--unfav);
+  --color-unfav-soft: var(--unfav-soft);
+  --color-rule: var(--rule);
+  --color-rail: var(--rail);
+  --radius-sm: calc(var(--radius) - 1px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --font-sans: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "palt";
+    overflow-x: hidden;
+  }
+}
+
+/* Numbers: tabular, monospaced, right-aligned in tables */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+/* Small caps style table headers */
+.caps {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.fin-table th {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  text-align: right;
+  padding: 6px 10px;
+  border-bottom: 1.5px solid var(--rule-strong);
+  white-space: nowrap;
+}
+.fin-table th:first-child {
+  text-align: left;
+}
+.fin-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.fin-table td:first-child {
+  text-align: left;
+  font-family: var(--font-sans);
+}
+.fin-table tr.subtotal td {
+  font-weight: 700;
+  border-top: 1px solid var(--rule-strong);
+}
+.fin-table tr.total td {
+  font-weight: 700;
+  border-top: 1.5px solid var(--rule-strong);
+  border-bottom: 3px double var(--rule-strong);
+}
+.fin-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--gold-soft) 55%, transparent);
+}
+.fav {
+  color: var(--fav);
+}
+.unfav {
+  color: var(--unfav);
+}
+.sf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  color: color-mix(in srgb, var(--gold) 80%, var(--foreground));
+  background: color-mix(in srgb, var(--gold-soft) 70%, transparent);
+  white-space: nowrap;
+}
+.sample-prefix {
+  color: var(--gold);
+  font-weight: 700;
+}

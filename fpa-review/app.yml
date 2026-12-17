@@ -1,0 +1,56 @@
+# 予実レビュー on Snowflake App Runtime. Deploy (see README: Live 版):
+#   cd fpa-review && snow app deploy -c <connection> --role FPA_REVIEW_APP_ROLE
+version: 2
+
+name: FPA_REVIEW_APP
+database: FPA_REVIEW_DB
+schema: APP
+query_warehouse: FPA_REVIEW_WH
+
+# Serverless compute (Public Preview; it must be enabled for the account). Accounts without
+# it deploy the managed target: snow app deploy --target managed ...
+compute_resource: SERVERLESS
+runtime: node
+
+default_target: serverless
+targets:
+  serverless: {}
+  managed:
+    compute_resource: MANAGED_COMPUTE_POOL
+
+label: "予実レビュー"
+description: "予算・実績・前年を同じ定義で並べ、営業利益の差異を要因に分け、ML の予測と部門の見込みで着地を出す経営企画向けアプリの例（合成データ）"
+icon: public/icon.svg
+
+ignore:
+  - node_modules
+  - .env*
+  - __pycache__
+  - "*.pyc"
+  - .next
+  - .git
+  - out
+  - snowflake.log
+  - output
+  - "*.tsbuildinfo"
+  - screenshots
+
+install:
+  commands:
+    - ["npm", "ci", "--include=dev"]
+
+build:
+  commands:
+    - ["npm", "run", "build"]
+    # For standalone mode
+    - ["cp", "-r", ".next/static", ".next/standalone/.next/static"]
+    - ["cp", "-r", "public", ".next/standalone/public"]
+    # Standalone includes its own node_modules. Drop the root copy and the build cache.
+    - ["rm", "-rf", "node_modules", ".next/node_modules", ".next/cache"]
+
+run:
+  command: ["node", ".next/standalone/server.js"]
+
+# Serverless checks this path to decide whether a new version is ready. It points at
+# app/status/route.ts, which answers without querying Snowflake.
+health_check: /status
